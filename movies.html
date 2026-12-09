@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Фильмы на вечер ♡</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎬</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500&family=Nunito:wght@400;700;800&family=Pacifico&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="wrap">
+    <a class="back" href="index.html">← на главную</a>
+    <header class="hero">
+      <h1>Фильмы на вечер</h1>
+      <p>Плед, вкусняшки и ты рядом 🍿</p>
+    </header>
+
+    <form class="panel edit-form edit-only" id="add">
+      <h3>🎬 Добавить фильм</h3>
+      <input name="title" placeholder="Название" required>
+      <div class="row">
+        <input name="year" type="number" placeholder="Год" min="1900" max="2100">
+        <input name="rating" type="number" placeholder="Оценка (0–10)" min="0" max="10" step="0.1">
+      </div>
+      <input name="genres" placeholder="Жанры через запятую: комедия, мелодрама" list="genre-list">
+      <datalist id="genre-list"></datalist>
+      <input name="poster" placeholder="Ссылка на постер (необязательно)">
+      <input name="note" placeholder="Заметка (необязательно)">
+      <label class="check"><input type="checkbox" name="watched"> уже посмотрели</label>
+      <button class="btn">Добавить</button>
+    </form>
+
+    <div class="controls panel">
+      <input id="q" type="search" placeholder="🔍 Поиск по названию">
+      <label>Жанр
+        <select id="genre"><option value="">все</option></select>
+      </label>
+      <label>Показать
+        <select id="status">
+          <option value="">все</option>
+          <option value="want" selected>хотим посмотреть</option>
+          <option value="watched">уже посмотрели</option>
+        </select>
+      </label>
+      <label>Сортировка
+        <select id="sort">
+          <option value="rating">по оценке ↓</option>
+          <option value="rating-asc">по оценке ↑</option>
+          <option value="our">по нашей оценке ↓</option>
+          <option value="year">сначала новые</option>
+          <option value="year-asc">сначала старые</option>
+          <option value="title">по названию А–Я</option>
+          <option value="added">сначала новые в списке</option>
+        </select>
+      </label>
+      <button class="btn" id="random">🎲 Что смотрим сегодня?</button>
+    </div>
+
+    <p class="count" id="count"></p>
+    <main class="movies" id="movies"><p class="loading">Загружаю…</p></main>
+  </div>
+
+  <script src="js/config.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/common.js"></script>
+  <script>
+    const $ = id => document.getElementById(id);
+    const form = $("add");
+    let all = [];
+
+    const norm = g => String(g).toLowerCase().trim();
+    const num = v => (typeof v === "number" ? v : -1);
+    const sorters = {
+      "rating":     (a, b) => num(b.rating) - num(a.rating),
+      "rating-asc": (a, b) => num(a.rating) - num(b.rating),
+      "our":        (a, b) => num(b.our) - num(a.our),
+      "year":       (a, b) => num(b.year) - num(a.year),
+      "year-asc":   (a, b) => num(a.year) - num(b.year),
+      "title":      (a, b) => a.title.localeCompare(b.title, "ru"),
+      "added":      (a, b) => b._i - a._i
+    };
+
+    function setData(list) {
+      all = list.map((m, i) => ({ ...m, _i: i, genres: m.genres || [] }));
+      // список жанров собирается сам
+      const genres = [...new Set(all.flatMap(m => m.genres.map(norm)))].sort((a, b) => a.localeCompare(b, "ru"));
+      const cur = $("genre").value;
+      $("genre").innerHTML = '<option value="">все</option>' + genres.map(g => `<option value="${esc(g)}">${esc(g)}</option>`).join("");
+      if (genres.includes(cur)) $("genre").value = cur;
+      $("genre-list").innerHTML = genres.map(g => `<option value="${esc(g)}">`).join("");
+      render();
+    }
+
+    function filtered() {
+      const q = $("q").value.toLowerCase().trim();
+      const g = $("genre").value;
+      const st = $("status").value;
+      return all.filter(m =>
+        (!q || m.title.toLowerCase().includes(q)) &&
+        (!g || m.genres.some(x => norm(x) === g)) &&
+        (!st || (st === "watched" ? m.watched : !m.watched))
+      );
+    }
+
+    function card(m) {
+      const poster = m.poster
+        ? `<img class="poster" src="${esc(m.poster)}" alt="${esc(m.title)}" loading="lazy">`
+        : `<div class="poster-ph">🎬</div>`;
+      return `
+        <article class="movie">
+          ${poster}
+          <div class="body">
+            <span class="badge ${m.watched ? "watched" : "want"}">${m.watched ? "посмотрели ✓" : "хотим ♡"}</span>
+            <h3>${esc(m.title)}</h3>
+            ${m.year ? `<div class="meta">${esc(m.year)}</div>` : ""}
+            <div class="tags">${m.genres.map(g => `<span class="tag">${esc(g)}</span>`).join("")}</div>
+            <div class="ratings">
+              ${typeof m.rating === "number" ? `<span>⭐ ${m.rating}</span>` : ""}
+              ${typeof m.our === "number" ? `<span>💗 наша: ${m.our}</span>` : ""}
+            </div>
+            ${m.note ? `<div class="note">${esc(m.note)}</div>` : ""}
+            <div class="mini-actions edit-only">
+              <button class="mini-btn" data-act="toggle" data-id="${esc(m.id)}">${m.watched ? "↩ ещё не смотрели" : "✓ посмотрели"}</button>
+              <button class="mini-btn" data-act="our" data-id="${esc(m.id)}">💗 оценка</button>
+              <button class="mini-btn danger" data-act="del" data-id="${esc(m.id)}">🗑</button>
+            </div>
+          </div>
+        </article>`;
+    }
+
+    function render() {
+      const list = filtered().sort(sorters[$("sort").value]);
+      $("count").textContent = `Фильмов: ${list.length}`;
+      $("movies").innerHTML = list.length
+        ? list.map(card).join("")
+        : '<p class="empty">Тут пока пусто — самое время что-нибудь добавить 💗</p>';
+    }
+
+    async function load() { setData(await Store.load("movies")); }
+
+    function askOur(current) {
+      const v = prompt("Наша оценка от 0 до 10 (пусто — без оценки):", current ?? "");
+      if (v === null) return undefined;
+      if (v.trim() === "") return null;
+      const n = Math.max(0, Math.min(10, parseFloat(v.replace(",", "."))));
+      return isNaN(n) ? null : n;
+    }
+
+    function patch(id, changes, msg) {
+      return saving(async () => {
+        setData(await Store.update("movies", list => list.map(m => {
+          if (m.id !== id) return m;
+          const next = { ...m, ...changes };
+          if (next.our === null) delete next.our;
+          return next;
+        }), msg));
+      });
+    }
+
+    $("movies").addEventListener("click", async e => {
+      const { act, id } = e.target.dataset;
+      if (!act) return;
+      const m = all.find(x => x.id === id);
+      if (act === "toggle") {
+        const changes = { watched: !m.watched };
+        if (!m.watched) {
+          const our = askOur(m.our);
+          if (our !== undefined) changes.our = our;
+        }
+        await patch(id, changes, (m.watched ? "Вернули в список: " : "Посмотрели: ") + m.title);
+      }
+      if (act === "our") {
+        const our = askOur(m.our);
+        if (our !== undefined) await patch(id, { our }, "Наша оценка: " + m.title);
+      }
+      if (act === "del") {
+        if (!confirm(`Удалить «${m.title}»?`)) return;
+        await saving(async () => {
+          setData(await Store.update("movies", list => list.filter(x => x.id !== id), "Удалён фильм: " + m.title));
+        }, "Удалено");
+      }
+    });
+
+    form.addEventListener("submit", async e => {
+      e.preventDefault();
+      const f = form.elements;
+      const item = { id: newId(), title: f.title.value.trim() };
+      if (f.year.value) item.year = parseInt(f.year.value, 10);
+      item.genres = f.genres.value.split(",").map(s => s.trim().toLowerCase()).filter(Boolean);
+      if (f.rating.value) item.rating = parseFloat(f.rating.value);
+      item.watched = f.watched.checked;
+      if (f.poster.value.trim()) item.poster = f.poster.value.trim();
+      if (f.note.value.trim()) item.note = f.note.value.trim();
+      const ok = await saving(async () => {
+        setData(await Store.update("movies", list => [...list, item], "Новый фильм: " + item.title));
+      }, "Фильм добавлен 🍿");
+      if (ok) form.reset();
+    });
+
+    ["q", "genre", "status", "sort"].forEach(id => $(id).addEventListener("input", render));
+
+    $("random").addEventListener("click", () => {
+      const pool = filtered();
+      if (!pool.length) return alert("Под эти фильтры ничего не подходит 🙈");
+      const m = pool[Math.floor(Math.random() * pool.length)];
+      alert(`🎬 Сегодня смотрим: «${m.title}»!`);
+    });
+
+    document.addEventListener("portal:edit", load);
+    load();
+  </script>
+</body>
+</html>

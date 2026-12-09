@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Желания ♡</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌠</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500&family=Nunito:wght@400;700;800&family=Pacifico&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="wrap">
+    <a class="back" href="index.html">← на главную</a>
+    <header class="hero">
+      <h1>Желания</h1>
+      <p>Всё это обязательно сбудется ✨</p>
+    </header>
+
+    <section class="panel">
+      <div id="progress-text" style="font-weight:700;margin-bottom:10px"></div>
+      <div class="progress"><div id="bar" style="width:0"></div></div>
+    </section>
+
+    <form class="panel edit-form edit-only" id="add">
+      <h3>🌠 Новое желание</h3>
+      <div class="row">
+        <input name="emoji" placeholder="🌟" maxlength="4" style="flex:0 0 70px">
+        <input name="text" placeholder="Желание" required>
+      </div>
+      <input name="group" placeholder="Раздел, например «Вместе»" list="groups">
+      <datalist id="groups"></datalist>
+      <input name="note" placeholder="Пояснение (необязательно)">
+      <button class="btn">Добавить</button>
+    </form>
+
+    <main id="wishes"></main>
+  </div>
+
+  <script src="js/config.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/common.js"></script>
+  <script>
+    const form = document.getElementById("add");
+    const box = document.getElementById("wishes");
+    let wishes = [];
+
+    function render() {
+      const done = wishes.filter(w => w.done).length;
+      document.getElementById("progress-text").textContent =
+        wishes.length ? `Сбылось ${done} из ${wishes.length} 💗` : "Список желаний скоро появится 💗";
+      requestAnimationFrame(() => {
+        document.getElementById("bar").style.width = wishes.length ? (done / wishes.length * 100) + "%" : "0";
+      });
+
+      const groups = {};
+      wishes.forEach(w => (groups[w.group || "Желания"] ||= []).push(w));
+      document.getElementById("groups").innerHTML = Object.keys(groups).map(g => `<option value="${esc(g)}">`).join("");
+
+      box.innerHTML = Object.entries(groups).map(([name, list]) => `
+        <section class="wishes-section">
+          <h2>${esc(name)}</h2>
+          ${[...list].sort((a, b) => (a.done === b.done ? 0 : a.done ? 1 : -1)).map(w => `
+            <div class="wish ${w.done ? "done" : ""}">
+              <span class="w-emoji">${esc(w.emoji || "🌟")}</span>
+              <div style="flex:1">
+                <div class="w-text">${esc(w.text)}</div>
+                ${w.note ? `<div class="w-note">${esc(w.note)}</div>` : ""}
+                <div class="mini-actions edit-only" style="margin-top:8px">
+                  <button class="mini-btn" data-act="toggle" data-id="${esc(w.id)}">${w.done ? "↩ ещё не сбылось" : "✓ сбылось"}</button>
+                  <button class="mini-btn danger" data-act="del" data-id="${esc(w.id)}">🗑</button>
+                </div>
+              </div>
+              ${w.done ? '<span class="done-mark">сбылось ✓</span>' : ""}
+            </div>`).join("")}
+        </section>`).join("");
+    }
+
+    async function load() {
+      wishes = await Store.load("wishes");
+      render();
+    }
+
+    box.addEventListener("click", async e => {
+      const { act, id } = e.target.dataset;
+      if (!act) return;
+      const w = wishes.find(x => x.id === id);
+      if (act === "toggle") {
+        await saving(async () => {
+          wishes = await Store.update("wishes", list => list.map(x => x.id === id ? { ...x, done: !x.done } : x),
+            (w.done ? "Ещё не сбылось: " : "Сбылось: ") + w.text);
+        }, w.done ? "Сохранено" : "Ура, сбылось! ✨");
+      }
+      if (act === "del") {
+        if (!confirm(`Удалить желание «${w.text}»?`)) return;
+        await saving(async () => {
+          wishes = await Store.update("wishes", list => list.filter(x => x.id !== id), "Удалено желание: " + w.text);
+        }, "Удалено");
+      }
+      render();
+    });
+
+    form.addEventListener("submit", async e => {
+      e.preventDefault();
+      const f = form.elements;
+      const item = {
+        id: newId(),
+        text: f.text.value.trim(),
+        emoji: f.emoji.value.trim() || "🌟",
+        group: f.group.value.trim() || "Желания",
+        done: false
+      };
+      if (f.note.value.trim()) item.note = f.note.value.trim();
+      const ok = await saving(async () => {
+        wishes = await Store.update("wishes", list => [...list, item], "Новое желание: " + item.text);
+      }, "Желание добавлено ✨");
+      if (ok) form.reset();
+      render();
+    });
+
+    document.addEventListener("portal:edit", load);
+    load();
+  </script>
+</body>
+</html>

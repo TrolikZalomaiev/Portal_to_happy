@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Portal to happy ♡</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💗</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500&family=Nunito:wght@400;700;800&family=Pacifico&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="hero">
+      <h1>Portal to happy</h1>
+      <p>Маленький мир для моей врединки, которую я обожаю 💗</p>
+    </header>
+
+    <main class="links-grid" id="links"><p class="loading">Загружаю…</p></main>
+
+    <form class="panel edit-form edit-only" id="add">
+      <h3>➕ Новая ссылка</h3>
+      <div class="row">
+        <input name="emoji" placeholder="Эмодзи 🎁" maxlength="4" style="flex:0 0 90px">
+        <input name="title" placeholder="Название" required>
+      </div>
+      <input name="desc" placeholder="Описание (необязательно)">
+      <input name="url" placeholder="Адрес: https://... или gallery.html" required>
+      <button class="btn">Добавить</button>
+    </form>
+
+    <footer>Сделано с нежностью · обожаю тебя, моя врединка</footer>
+  </div>
+
+  <script src="js/config.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/common.js"></script>
+  <script>
+    const box = document.getElementById("links");
+    const form = document.getElementById("add");
+    let links = [];
+
+    function render() {
+      box.innerHTML = links.map((l, i) => `
+        <div class="card-wrap">
+          <a class="link-card" href="${esc(l.url)}" ${/^https?:/.test(l.url) ? 'target="_blank" rel="noopener"' : ""}>
+            <span class="emoji">${esc(l.emoji || "💗")}</span>
+            <span class="title">${esc(l.title)}</span>
+            ${l.desc ? `<span class="desc">${esc(l.desc)}</span>` : ""}
+          </a>
+          <div class="mini-actions edit-only">
+            ${i > 0 ? `<button class="mini-btn" data-up="${esc(l.id)}" title="Выше">↑</button>` : ""}
+            <button class="mini-btn danger" data-del="${esc(l.id)}" title="Удалить">🗑</button>
+          </div>
+        </div>`).join("") || '<p class="empty">Ссылок пока нет</p>';
+    }
+
+    async function load() {
+      links = await Store.load("links");
+      render();
+    }
+
+    box.addEventListener("click", async e => {
+      const del = e.target.dataset.del, up = e.target.dataset.up;
+      if (del) {
+        const l = links.find(x => x.id === del);
+        if (!confirm(`Удалить ссылку «${l.title}»?`)) return;
+        await saving(async () => {
+          links = await Store.update("links", list => list.filter(x => x.id !== del), "Удалена ссылка: " + l.title);
+        }, "Удалено");
+        render();
+      }
+      if (up) {
+        await saving(async () => {
+          links = await Store.update("links", list => {
+            const i = list.findIndex(x => x.id === up);
+            if (i > 0) [list[i - 1], list[i]] = [list[i], list[i - 1]];
+            return list;
+          }, "Порядок ссылок");
+        });
+        render();
+      }
+    });
+
+    form.addEventListener("submit", async e => {
+      e.preventDefault();
+      const d = Object.fromEntries(new FormData(form));
+      const item = { id: newId(), emoji: d.emoji.trim() || "💗", title: d.title.trim(), desc: d.desc.trim(), url: d.url.trim() };
+      const ok = await saving(async () => {
+        links = await Store.update("links", list => [...list, item], "Новая ссылка: " + item.title);
+      }, "Ссылка добавлена 💗");
+      if (ok) form.reset();
+      render();
+    });
+
+    document.addEventListener("portal:edit", load);
+    load();
+  </script>
+</body>
+</html>

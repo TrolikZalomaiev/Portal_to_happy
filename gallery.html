@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Наша галерея ♡</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📸</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500&family=Nunito:wght@400;700;800&family=Pacifico&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="wrap">
+    <a class="back" href="index.html">← на главную</a>
+    <header class="hero">
+      <h1>Наша галерея</h1>
+      <p>Каждый кадр — маленькое счастье</p>
+    </header>
+
+    <form class="panel edit-form edit-only" id="add">
+      <h3>📷 Добавить фото</h3>
+      <input type="file" name="file" accept="image/*" required>
+      <textarea name="caption" placeholder="Подпись под фото"></textarea>
+      <input type="date" name="date">
+      <button class="btn">Загрузить</button>
+    </form>
+
+    <main class="gallery" id="gallery"><p class="loading">Загружаю…</p></main>
+  </div>
+
+  <div class="lightbox" id="lb">
+    <button class="lb-btn lb-close" aria-label="Закрыть">×</button>
+    <button class="lb-btn lb-prev" aria-label="Назад">‹</button>
+    <img id="lb-img" alt="">
+    <div class="lb-caption" id="lb-cap"></div>
+    <button class="lb-btn lb-next" aria-label="Вперёд">›</button>
+  </div>
+
+  <script src="js/config.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/common.js"></script>
+  <script>
+    const box = document.getElementById("gallery");
+    const form = document.getElementById("add");
+    form.date.value = today();
+    let photos = [];
+
+    function render() {
+      box.innerHTML = photos.length ? photos.map((p, i) => `
+        <figure class="photo" data-i="${i}">
+          <img src="${esc(Store.photoUrl(p.src))}" alt="${esc(p.caption)}" loading="lazy">
+          ${p.caption || p.date ? `<figcaption>${esc(p.caption)}${p.date ? `<span class="date">${formatDate(p.date)}</span>` : ""}</figcaption>` : ""}
+          <div class="mini-actions edit-only" style="justify-content:center;margin-top:10px">
+            <button type="button" class="mini-btn" data-edit="${esc(p.id)}">✏️ подпись</button>
+            <button type="button" class="mini-btn danger" data-del="${esc(p.id)}">🗑 удалить</button>
+          </div>
+        </figure>`).join("")
+        : '<p class="empty">Скоро здесь появятся наши фото 💗</p>';
+    }
+
+    async function load() {
+      photos = await Store.load("gallery");
+      render();
+    }
+
+    // --- добавление ---
+    form.addEventListener("submit", async e => {
+      e.preventDefault();
+      const file = form.file.files[0];
+      if (!file) return;
+      const caption = form.caption.value.trim();
+      const date = form.date.value;
+      const ok = await saving(async () => {
+        const src = await Store.uploadPhoto(file);
+        const item = { id: newId(), src, caption, date };
+        photos = await Store.update("gallery", list => [item, ...list], "Фото: " + (caption || src));
+      }, "Фото добавлено 💗");
+      if (ok) { form.reset(); form.date.value = today(); }
+      render();
+    });
+
+    // --- изменение подписи и удаление ---
+    box.addEventListener("click", async e => {
+      const editId = e.target.dataset.edit, delId = e.target.dataset.del;
+      if (editId) {
+        e.stopPropagation();
+        const p = photos.find(x => x.id === editId);
+        const text = prompt("Подпись под фото:", p.caption || "");
+        if (text === null) return;
+        await saving(async () => {
+          photos = await Store.update("gallery", list => list.map(x => x.id === editId ? { ...x, caption: text.trim() } : x), "Подпись к фото");
+        });
+        render();
+        return;
+      }
+      if (delId) {
+        e.stopPropagation();
+        const p = photos.find(x => x.id === delId);
+        if (!confirm("Удалить это фото? Вернуть его можно будет только через историю GitHub.")) return;
+        await saving(async () => {
+          photos = await Store.update("gallery", list => list.filter(x => x.id !== delId), "Удалено фото");
+          if (/^photos\/\d+\.jpg$/.test(p.src)) await Store.deleteFile(p.src, "Удалён файл фото");
+        }, "Удалено");
+        render();
+        return;
+      }
+      const f = e.target.closest(".photo");
+      if (f && !document.body.classList.contains("editing")) show(+f.dataset.i);
+    });
+
+    // --- просмотр на весь экран ---
+    const lb = document.getElementById("lb");
+    const lbImg = document.getElementById("lb-img");
+    const lbCap = document.getElementById("lb-cap");
+    let cur = 0;
+
+    function show(i) {
+      if (!photos.length) return;
+      cur = (i + photos.length) % photos.length;
+      const p = photos[cur];
+      lbImg.src = Store.photoUrl(p.src);
+      lbCap.innerHTML = esc(p.caption) + (p.date ? `<br><small>${formatDate(p.date)}</small>` : "");
+      lb.classList.add("open");
+    }
+    function close() { lb.classList.remove("open"); }
+
+    lb.querySelector(".lb-close").onclick = close;
+    lb.querySelector(".lb-prev").onclick = e => { e.stopPropagation(); show(cur - 1); };
+    lb.querySelector(".lb-next").onclick = e => { e.stopPropagation(); show(cur + 1); };
+    lb.addEventListener("click", e => { if (e.target === lb) close(); });
+    document.addEventListener("keydown", e => {
+      if (!lb.classList.contains("open")) return;
+      if (e.key === "Escape") close();
+      if (e.key === "ArrowLeft") show(cur - 1);
+      if (e.key === "ArrowRight") show(cur + 1);
+    });
+    let sx = null;
+    lb.addEventListener("touchstart", e => { sx = e.touches[0].clientX; });
+    lb.addEventListener("touchend", e => {
+      if (sx === null) return;
+      const dx = e.changedTouches[0].clientX - sx;
+      if (Math.abs(dx) > 50) show(cur + (dx < 0 ? 1 : -1));
+      sx = null;
+    });
+
+    document.addEventListener("portal:edit", load);
+    load();
+  </script>
+</body>
+</html>

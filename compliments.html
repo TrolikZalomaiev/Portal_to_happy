@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Комплименты ♡</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💌</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500&family=Nunito:wght@400;700;800&family=Pacifico&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="wrap">
+    <a class="back" href="index.html">← на главную</a>
+    <header class="hero">
+      <h1>Комплименты</h1>
+      <p>Всё, что я думаю о моей врединке</p>
+    </header>
+
+    <section class="panel daily">
+      <div class="label" id="daily-label">комплимент дня</div>
+      <div class="text" id="daily"></div>
+      <button class="btn" id="another">💌 Ещё один</button>
+    </section>
+
+    <form class="panel edit-form edit-only" id="add">
+      <h3>💌 Новый комплимент</h3>
+      <textarea name="text" placeholder="Напиши ей что-нибудь приятное…" required></textarea>
+      <button class="btn">Добавить</button>
+    </form>
+
+    <main class="compliments" id="list"></main>
+  </div>
+
+  <script src="js/config.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/common.js"></script>
+  <script>
+    const daily = document.getElementById("daily");
+    const another = document.getElementById("another");
+    const listBox = document.getElementById("list");
+    const form = document.getElementById("add");
+    let items = [];
+    let cur = 0;
+
+    function render() {
+      if (!items.length) {
+        daily.textContent = "Скоро здесь будет много приятного 💗";
+        another.style.display = "none";
+      } else {
+        another.style.display = "";
+        // комплимент дня меняется каждые сутки
+        cur = Math.floor(Date.now() / 86400000) % items.length;
+        daily.textContent = items[cur].text;
+      }
+      listBox.innerHTML = items.map(c => `
+        <div class="compliment">
+          <p>${esc(c.text)}</p>
+          ${c.date ? `<span class="date">${formatDate(c.date)}</span>` : ""}
+          <div class="mini-actions edit-only" style="margin-top:8px">
+            <button class="mini-btn danger" data-del="${esc(c.id)}">🗑 удалить</button>
+          </div>
+        </div>`).join("");
+    }
+
+    async function load() {
+      items = await Store.load("compliments");
+      render();
+    }
+
+    another.addEventListener("click", () => {
+      if (items.length > 1) {
+        let next;
+        do { next = Math.floor(Math.random() * items.length); } while (next === cur);
+        cur = next;
+      }
+      document.getElementById("daily-label").textContent = "для тебя";
+      daily.textContent = items[cur].text;
+    });
+
+    form.addEventListener("submit", async e => {
+      e.preventDefault();
+      const item = { id: newId(), text: form.text.value.trim(), date: today() };
+      if (!item.text) return;
+      const ok = await saving(async () => {
+        items = await Store.update("compliments", list => [item, ...list], "Новый комплимент");
+      }, "Комплимент добавлен 💌");
+      if (ok) form.reset();
+      render();
+    });
+
+    listBox.addEventListener("click", async e => {
+      const id = e.target.dataset.del;
+      if (!id || !confirm("Удалить этот комплимент?")) return;
+      await saving(async () => {
+        items = await Store.update("compliments", list => list.filter(x => x.id !== id), "Удалён комплимент");
+      }, "Удалено");
+      render();
+    });
+
+    document.addEventListener("portal:edit", load);
+    load();
+  </script>
+</body>
+</html>
