@@ -10,5 +10,5 @@ window.PORTAL_CONFIG = {
   supabaseKey: "sb_publishable_sn4jzmJo6zMl6023QAXlig_erAPa3FL",
 
   // TMDB → Настройки → API → «Ключ API» (API Key, короткий)
-  tmdbKey: ""
+  tmdbKey: "e14bacbdb6af82e7326ac1fe0ba9e61f"
 };
