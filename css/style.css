@@ -590,3 +590,44 @@ body.editing .edit-bar { display: flex; }
   .wrap { padding: 20px 14px 50px; }
   .controls { flex-direction: column; align-items: stretch; }
 }
+/* ===== поиск TMDB ===== */
+.tmdb-results { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.tmdb-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  font: inherit;
+  color: var(--text);
+  background: var(--white);
+  border: 2px solid var(--pink-100);
+  border-radius: 14px;
+  padding: 6px 10px 6px 6px;
+  cursor: pointer;
+}
+.tmdb-item:hover { border-color: var(--pink-400); }
+.tmdb-item img, .tmdb-noimg {
+  width: 46px;
+  height: 69px;
+  object-fit: cover;
+  border-radius: 8px;
+  flex: 0 0 46px;
+  background: var(--pink-100);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.tmdb-item b { display: block; }
+.tmdb-item small { color: var(--text-soft); }
+details summary { cursor: pointer; font-weight: 700; color: var(--pink-600); }
+.movie .overview {
+  font-size: .88rem;
+  color: var(--text-soft);
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.movie .more { font-size: .85rem; color: var(--pink-600); font-weight: 700; text-decoration: none; }
+.tmdb-credit { font-size: .75rem; }
+.tmdb-credit a { color: var(--pink-600); }
