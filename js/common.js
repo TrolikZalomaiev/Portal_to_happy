@@ -146,7 +146,9 @@ async function saving(fn, doneText = "Сохранено 💗") {
   }
 
   fab.addEventListener("click", () => {
-    if (Store.token()) {
+    if (!Store.configured) {
+      toast("Сначала подключи Supabase в js/config.js (см. README)", "error");
+    } else if (Store.loggedIn()) {
       Store.setEditing(true);
       changed();
     } else {
@@ -154,14 +156,14 @@ async function saving(fn, doneText = "Сохранено 💗") {
     }
   });
 
-  bar.addEventListener("click", e => {
+  bar.addEventListener("click", async e => {
     const act = e.target.dataset.act;
     if (act === "done") {
       Store.setEditing(false);
       changed();
     }
-    if (act === "logout" && confirm("Забыть ключ доступа на этом устройстве?")) {
-      Store.logout();
+    if (act === "logout" && confirm("Выйти из режима редактирования на этом устройстве?")) {
+      await Store.logout();
       changed();
     }
   });
@@ -172,26 +174,26 @@ async function saving(fn, doneText = "Сохранено 💗") {
     m.innerHTML = `
       <form class="modal-card">
         <h3>Вход для редактирования</h3>
-        <p>Вставь ключ доступа от GitHub. Нужно один раз на этом устройстве, дальше он запомнится.</p>
-        <input type="password" placeholder="github_pat_..." autocomplete="off" required>
+        <p>Почта и пароль пользователя, которого ты создал в Supabase. Вход запомнится на этом устройстве.</p>
+        <input type="email" name="email" placeholder="Почта" autocomplete="username" required>
+        <input type="password" name="password" placeholder="Пароль" autocomplete="current-password" required>
         <div class="modal-err"></div>
         <div class="modal-actions">
           <button type="button" class="btn ghost" data-close>Отмена</button>
           <button class="btn">Войти</button>
         </div>
-        <p class="hint">Как получить ключ — написано в README репозитория.</p>
       </form>`;
     document.body.appendChild(m);
-    const input = m.querySelector("input");
-    input.focus();
+    const form = m.querySelector("form");
+    form.email.focus();
     m.querySelector("[data-close]").onclick = () => m.remove();
     m.addEventListener("click", e => { if (e.target === m) m.remove(); });
-    m.querySelector("form").addEventListener("submit", async e => {
+    form.addEventListener("submit", async e => {
       e.preventDefault();
       const err = m.querySelector(".modal-err");
       err.textContent = "Проверяю…";
       try {
-        await Store.login(input.value.trim());
+        await Store.login(form.email.value.trim(), form.password.value);
         m.remove();
         toast("Можно редактировать ✨");
         changed();
@@ -202,4 +204,6 @@ async function saving(fn, doneText = "Сохранено 💗") {
   }
 
   apply();
+  // вход восстанавливается из памяти браузера не мгновенно
+  Store.ready.then(() => { if (Store.editing()) changed(); });
 })();
