@@ -36,6 +36,7 @@
     <button class="lb-btn lb-next" aria-label="Вперёд">›</button>
   </div>
 
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="js/config.js"></script>
   <script src="js/store.js"></script>
   <script src="js/common.js"></script>
@@ -48,7 +49,7 @@
     function render() {
       box.innerHTML = photos.length ? photos.map((p, i) => `
         <figure class="photo" data-i="${i}">
-          <img src="${esc(Store.photoUrl(p.src))}" alt="${esc(p.caption)}" loading="lazy">
+          <img src="${esc(p.src)}" alt="${esc(p.caption)}" loading="lazy">
           ${p.caption || p.date ? `<figcaption>${esc(p.caption)}${p.date ? `<span class="date">${formatDate(p.date)}</span>` : ""}</figcaption>` : ""}
           <div class="mini-actions edit-only" style="justify-content:center;margin-top:10px">
             <button type="button" class="mini-btn" data-edit="${esc(p.id)}">✏️ подпись</button>
@@ -71,9 +72,9 @@
       const caption = form.caption.value.trim();
       const date = form.date.value;
       const ok = await saving(async () => {
-        const src = await Store.uploadPhoto(file);
-        const item = { id: newId(), src, caption, date };
-        photos = await Store.update("gallery", list => [item, ...list], "Фото: " + (caption || src));
+        const { src, path } = await Store.uploadPhoto(file);
+        const item = { id: newId(), src, path, caption, date };
+        photos = await Store.update("gallery", list => [item, ...list]);
       }, "Фото добавлено 💗");
       if (ok) { form.reset(); form.date.value = today(); }
       render();
@@ -96,10 +97,10 @@
       if (delId) {
         e.stopPropagation();
         const p = photos.find(x => x.id === delId);
-        if (!confirm("Удалить это фото? Вернуть его можно будет только через историю GitHub.")) return;
+        if (!confirm("Удалить это фото насовсем?")) return;
         await saving(async () => {
-          photos = await Store.update("gallery", list => list.filter(x => x.id !== delId), "Удалено фото");
-          if (/^photos\/\d+\.jpg$/.test(p.src)) await Store.deleteFile(p.src, "Удалён файл фото");
+          photos = await Store.update("gallery", list => list.filter(x => x.id !== delId));
+          if (p.path) await Store.deleteFile(p.path);
         }, "Удалено");
         render();
         return;
@@ -118,7 +119,7 @@
       if (!photos.length) return;
       cur = (i + photos.length) % photos.length;
       const p = photos[cur];
-      lbImg.src = Store.photoUrl(p.src);
+      lbImg.src = p.src;
       lbCap.innerHTML = esc(p.caption) + (p.date ? `<br><small>${formatDate(p.date)}</small>` : "");
       lb.classList.add("open");
     }
