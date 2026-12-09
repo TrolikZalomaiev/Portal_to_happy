@@ -1,10 +1,14 @@
 // ===== НАСТРОЙКИ =====
-// На GitHub Pages ник и репозиторий определяются сами по адресу сайта,
-// поэтому обычно здесь ничего менять не нужно.
-// Заполни owner только если открываешь сайт не с github.io (например, проверяешь у себя на компьютере).
+// Эти ключи специально сделаны публичными, их можно хранить в коде сайта.
+// НИКОГДА не вставляй сюда secret / service_role ключ от Supabase!
 
 window.PORTAL_CONFIG = {
-  owner: "",                 // твой ник на GitHub, например "ivan-petrov"
-  repo: "Portal_to_happy",   // название репозитория
-  branch: "main"             // ветка, в которой лежит сайт
+  // Supabase → Project Settings → Data API → Project URL
+  supabaseUrl: "https://pzniaeelcajxorupkghz.supabase.co",
+
+  // Supabase → Project Settings → API Keys → Publishable key (или "anon public")
+  supabaseKey: "sb_publishable_sn4jzmJo6zMl6023QAXlig_erAPa3FL",
+
+  // TMDB → Настройки → API → «Ключ API» (API Key, короткий)
+  tmdbKey: ""
 };
