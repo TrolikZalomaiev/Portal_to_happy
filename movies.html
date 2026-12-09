@@ -17,8 +17,16 @@
       <p>Плед, вкусняшки и ты рядом 🍿</p>
     </header>
 
-    <form class="panel edit-form edit-only" id="add">
-      <h3>🎬 Добавить фильм</h3>
+    <section class="panel edit-form edit-only">
+      <h3>🎬 Добавить фильм или сериал</h3>
+      <div id="tmdb-box">
+        <input id="tmdb-q" type="search" placeholder="Начни писать название…" autocomplete="off">
+        <div class="tmdb-results" id="tmdb-results"></div>
+        <p class="hint">Оценка, жанры, год и постер подставятся сами</p>
+      </div>
+      <details id="manual">
+        <summary>Добавить вручную</summary>
+    <form id="add" class="edit-form" style="border:none;margin:10px 0 0;padding:0">
       <input name="title" placeholder="Название" required>
       <div class="row">
         <input name="year" type="number" placeholder="Год" min="1900" max="2100">
@@ -31,6 +39,8 @@
       <label class="check"><input type="checkbox" name="watched"> уже посмотрели</label>
       <button class="btn">Добавить</button>
     </form>
+      </details>
+    </section>
 
     <div class="controls panel">
       <input id="q" type="search" placeholder="🔍 Поиск по названию">
@@ -60,8 +70,14 @@
 
     <p class="count" id="count"></p>
     <main class="movies" id="movies"><p class="loading">Загружаю…</p></main>
+
+    <footer class="tmdb-credit">
+      Данные о фильмах: <a href="https://www.themoviedb.org/" target="_blank" rel="noopener">TMDB</a>.
+      This product uses the TMDB API but is not endorsed or certified by TMDB.
+    </footer>
   </div>
 
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="js/config.js"></script>
   <script src="js/store.js"></script>
   <script src="js/common.js"></script>
@@ -120,8 +136,11 @@
               ${typeof m.rating === "number" ? `<span>⭐ ${m.rating}</span>` : ""}
               ${typeof m.our === "number" ? `<span>💗 наша: ${m.our}</span>` : ""}
             </div>
-            ${m.note ? `<div class="note">${esc(m.note)}</div>` : ""}
+            ${m.overview ? `<div class="overview">${esc(m.overview)}</div>` : ""}
+            ${m.note ? `<div class="note">💬 ${esc(m.note)}</div>` : ""}
+            ${m.tmdb ? `<a class="more" href="https://www.themoviedb.org/${m.tmdb.type}/${m.tmdb.id}" target="_blank" rel="noopener">подробнее →</a>` : ""}
             <div class="mini-actions edit-only">
+              <button class="mini-btn" data-act="note" data-id="${esc(m.id)}">💬 заметка</button>
               <button class="mini-btn" data-act="toggle" data-id="${esc(m.id)}">${m.watched ? "↩ ещё не смотрели" : "✓ посмотрели"}</button>
               <button class="mini-btn" data-act="our" data-id="${esc(m.id)}">💗 оценка</button>
               <button class="mini-btn danger" data-act="del" data-id="${esc(m.id)}">🗑</button>
@@ -154,6 +173,7 @@
           if (m.id !== id) return m;
           const next = { ...m, ...changes };
           if (next.our === null) delete next.our;
+          if (next.note === null) delete next.note;
           return next;
         }), msg));
       });
@@ -170,6 +190,10 @@
           if (our !== undefined) changes.our = our;
         }
         await patch(id, changes, (m.watched ? "Вернули в список: " : "Посмотрели: ") + m.title);
+      }
+      if (act === "note") {
+        const note = prompt("Заметка к фильму:", m.note || "");
+        if (note !== null) await patch(id, { note: note.trim() || null }, "");
       }
       if (act === "our") {
         const our = askOur(m.our);
@@ -197,6 +221,85 @@
         setData(await Store.update("movies", list => [...list, item], "Новый фильм: " + item.title));
       }, "Фильм добавлен 🍿");
       if (ok) form.reset();
+    });
+
+    // ---------- поиск в TMDB ----------
+    const TMDB_KEY = (window.PORTAL_CONFIG || {}).tmdbKey;
+    const IMG = "https://image.tmdb.org/t/p/";
+    let found = [];
+    let searchTimer = null;
+
+    if (!TMDB_KEY) {
+      $("tmdb-box").innerHTML = '<p class="hint">Чтобы фильмы заполнялись сами, впиши ключ TMDB в js/config.js (см. README).</p>';
+      $("manual").open = true;
+    }
+
+    async function tmdb(path, params = {}) {
+      const qs = new URLSearchParams({ api_key: TMDB_KEY, language: "ru-RU", ...params });
+      let res;
+      try {
+        res = await fetch(`https://api.themoviedb.org/3${path}?${qs}`);
+      } catch (_) {
+        throw new Error("TMDB не отвечает (возможно, нужен VPN)");
+      }
+      if (res.status === 401) throw new Error("Ключ TMDB не подходит");
+      if (!res.ok) throw new Error("Ошибка TMDB " + res.status);
+      return res.json();
+    }
+
+    function showResults(html) { $("tmdb-results").innerHTML = html; }
+
+    if (TMDB_KEY) $("tmdb-q").addEventListener("input", () => {
+      clearTimeout(searchTimer);
+      const q = $("tmdb-q").value.trim();
+      if (q.length < 2) return showResults("");
+      searchTimer = setTimeout(async () => {
+        showResults('<p class="hint">Ищу…</p>');
+        try {
+          const j = await tmdb("/search/multi", { query: q, include_adult: "false" });
+          found = j.results.filter(r => r.media_type === "movie" || r.media_type === "tv").slice(0, 8);
+          showResults(found.length ? found.map((r, i) => {
+            const title = r.title || r.name;
+            const year = (r.release_date || r.first_air_date || "").slice(0, 4);
+            return `
+              <button type="button" class="tmdb-item" data-i="${i}">
+                ${r.poster_path ? `<img src="${IMG}w92${r.poster_path}" alt="">` : '<span class="tmdb-noimg">🎬</span>'}
+                <span>
+                  <b>${esc(title)}</b>
+                  <small>${esc(year)}${r.media_type === "tv" ? " · сериал" : ""}${r.vote_average ? " · ⭐ " + r.vote_average.toFixed(1) : ""}</small>
+                </span>
+              </button>`;
+          }).join("") : '<p class="hint">Ничего не нашлось. Попробуй по-другому или добавь вручную</p>');
+        } catch (e) {
+          showResults(`<p class="hint">😿 ${esc(e.message)}</p>`);
+        }
+      }, 400);
+    });
+
+    if (TMDB_KEY) $("tmdb-results").addEventListener("click", async e => {
+      const btn = e.target.closest(".tmdb-item");
+      if (!btn) return;
+      const r = found[+btn.dataset.i];
+      if (all.some(m => m.tmdb && m.tmdb.id === r.id && m.tmdb.type === r.media_type)) {
+        return toast("Этот фильм уже в списке 💗");
+      }
+      const ok = await saving(async () => {
+        const d = await tmdb(`/${r.media_type}/${r.id}`);
+        const item = {
+          id: newId(),
+          title: d.title || d.name,
+          genres: (d.genres || []).map(g => g.name.toLowerCase()),
+          watched: false,
+          tmdb: { id: r.id, type: r.media_type }
+        };
+        const year = parseInt((d.release_date || d.first_air_date || "").slice(0, 4), 10);
+        if (year) item.year = year;
+        if (d.vote_average) item.rating = Math.round(d.vote_average * 10) / 10;
+        if (d.poster_path) item.poster = IMG + "w500" + d.poster_path;
+        if (d.overview) item.overview = d.overview;
+        setData(await Store.update("movies", list => [...list, item]));
+      }, "Добавлено 🍿");
+      if (ok) { $("tmdb-q").value = ""; showResults(""); }
     });
 
     ["q", "genre", "status", "sort"].forEach(id => $(id).addEventListener("input", render));
