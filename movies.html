@@ -126,16 +126,20 @@
         : `<div class="poster-ph">🎬</div>`;
       return `
         <article class="movie">
-          ${poster}
-          <div class="body">
-            <span class="badge ${m.watched ? "watched" : "want"}">${m.watched ? "посмотрели ✓" : "хотим ♡"}</span>
-            <h3>${esc(m.title)}</h3>
-            ${m.year ? `<div class="meta">${esc(m.year)}</div>` : ""}
-            <div class="tags">${m.genres.map(g => `<span class="tag">${esc(g)}</span>`).join("")}</div>
-            <div class="ratings">
-              ${typeof m.rating === "number" ? `<span>⭐ ${m.rating}</span>` : ""}
-              ${typeof m.our === "number" ? `<span>💗 наша: ${m.our}</span>` : ""}
+          <div class="movie-top">
+            ${poster}
+            <div class="head">
+              <span class="badge ${m.watched ? "watched" : "want"}">${m.watched ? "посмотрели ✓" : "хотим ♡"}</span>
+              <h3>${esc(m.title)}</h3>
+              ${m.year ? `<div class="meta">${esc(m.year)}</div>` : ""}
+              <div class="tags">${m.genres.map(g => `<span class="tag">${esc(g)}</span>`).join("")}</div>
+              <div class="ratings">
+                ${typeof m.rating === "number" ? `<span>⭐ ${m.rating}</span>` : ""}
+                ${typeof m.our === "number" ? `<span>💗 наша: ${m.our}</span>` : ""}
+              </div>
             </div>
+          </div>
+          <div class="body">
             ${m.overview ? `<div class="overview">${esc(m.overview)}</div>` : ""}
             ${m.note ? `<div class="note">💬 ${esc(m.note)}</div>` : ""}
             ${m.tmdb ? `<a class="more" href="https://www.themoviedb.org/${m.tmdb.type}/${m.tmdb.id}" target="_blank" rel="noopener">подробнее →</a>` : ""}
