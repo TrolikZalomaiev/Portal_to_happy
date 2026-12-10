@@ -631,3 +631,18 @@ details summary { cursor: pointer; font-weight: 700; color: var(--pink-600); }
 .movie .more { font-size: .85rem; color: var(--pink-600); font-weight: 700; text-decoration: none; }
 .tmdb-credit { font-size: .75rem; }
 .tmdb-credit a { color: var(--pink-600); }
+/* ===== фильмы: компактные горизонтальные карточки ===== */
+.movies { grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 14px; }
+.movie-top { display: flex; gap: 14px; padding: 14px 14px 0; }
+.movie .poster, .movie .poster-ph {
+  width: 92px;
+  flex: 0 0 92px;
+  aspect-ratio: 2 / 3;
+  border-radius: 10px;
+  align-self: flex-start;
+  font-size: 2rem;
+}
+.movie .head { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; }
+.movie h3 { font-size: 1.05rem; }
+.movie .body { padding: 10px 14px 14px; }
+.movie .overview { -webkit-line-clamp: 3; }
