@@ -433,55 +433,7 @@ html.locked body { overflow: hidden; }
 .shake { animation: shake .4s; }
 @keyframes shake { 0%,100% { transform: translateX(0); } 25% { transform: translateX(-10px); } 75% { transform: translateX(10px); } }
 
-/* ===== режим редактирования ===== */
-body:not(.editing) .edit-only { display: none !important; }
-body.editing .edit-fab { display: none; }
-body.editing { padding-top: 52px; }
-
-.edit-fab {
-  position: fixed;
-  right: 16px;
-  bottom: 16px;
-  z-index: 40;
-  width: 46px;
-  height: 46px;
-  border-radius: 50%;
-  border: 2px solid var(--pink-200);
-  background: rgba(255,255,255,.85);
-  font-size: 1.2rem;
-  cursor: pointer;
-  box-shadow: var(--shadow);
-  opacity: .7;
-}
-.edit-fab:hover { opacity: 1; }
-
-.edit-bar {
-  display: none;
-  position: fixed;
-  top: 0; left: 0; right: 0;
-  z-index: 45;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 14px;
-  background: var(--pink-500);
-  color: var(--white);
-  font-weight: 800;
-  box-shadow: 0 4px 14px rgba(200, 93, 135, .35);
-}
-body.editing .edit-bar { display: flex; }
-.edit-bar span { margin-right: auto; }
-.edit-bar button {
-  font: inherit;
-  font-size: .9rem;
-  border: 2px solid var(--white);
-  background: var(--white);
-  color: var(--pink-600);
-  border-radius: 999px;
-  padding: 5px 14px;
-  cursor: pointer;
-}
-.edit-bar button.ghost { background: transparent; color: var(--white); }
-
+/* ===== формы добавления ===== */
 .edit-form {
   display: flex;
   flex-direction: column;
@@ -524,10 +476,6 @@ body.editing .edit-bar { display: flex; }
 }
 .mini-btn:hover { border-color: var(--pink-400); }
 .mini-btn.danger { color: #c0475e; }
-
-.card-wrap { position: relative; display: flex; }
-.card-wrap .link-card { flex: 1; }
-.card-wrap .mini-actions { position: absolute; top: 10px; right: 10px; }
 
 .btn.ghost { background: var(--white); color: var(--pink-600); }
 
