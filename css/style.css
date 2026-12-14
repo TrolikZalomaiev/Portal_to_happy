@@ -646,3 +646,22 @@ details summary { cursor: pointer; font-weight: 700; color: var(--pink-600); }
 .movie h3 { font-size: 1.05rem; }
 .movie .body { padding: 10px 14px 14px; }
 .movie .overview { -webkit-line-clamp: 3; }
+/* ===== желания: кто пишет ===== */
+.who { display: flex; gap: 6px; flex: 0 0 auto !important; }
+.who label { position: relative; cursor: pointer; }
+.who input { position: absolute; opacity: 0; width: 1px !important; height: 1px; pointer-events: none; }
+.who span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 46px;
+  font-size: 1.5rem;
+  border: 2px solid var(--pink-200);
+  border-radius: 50%;
+  background: var(--white);
+  opacity: .55;
+  transition: opacity .2s, border-color .2s, transform .2s;
+}
+.who input:checked + span { opacity: 1; border-color: var(--pink-500); background: var(--pink-100); transform: scale(1.08); }
+.who input:focus-visible + span { outline: 2px solid var(--pink-400); outline-offset: 2px; }
