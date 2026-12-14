@@ -1,5 +1,5 @@
 // Общие помощники для всех страниц.
-// Подключать после config.js и store.js.
+// Подключать последним (после config.js и store.js, если они нужны странице).
 
 // ---------- мелочи ----------
 function esc(str) {
@@ -118,92 +118,4 @@ async function saving(fn, doneText = "Сохранено 💗") {
       input.select();
     }
   });
-})();
-
-// ---------- режим редактирования ----------
-// Страница узнаёт о включении/выключении через событие "portal:edit".
-(function editMode() {
-  const fab = document.createElement("button");
-  fab.className = "edit-fab";
-  fab.title = "Редактировать";
-  fab.textContent = "✏️";
-
-  const bar = document.createElement("div");
-  bar.className = "edit-bar";
-  bar.innerHTML = `
-    <span>✏️ Режим редактирования</span>
-    <button data-act="done">Готово</button>
-    <button data-act="logout" class="ghost">Выйти</button>`;
-
-  document.body.append(fab, bar);
-
-  function apply() {
-    document.body.classList.toggle("editing", Store.editing());
-  }
-  function changed() {
-    apply();
-    document.dispatchEvent(new Event("portal:edit"));
-  }
-
-  fab.addEventListener("click", () => {
-    if (!Store.configured) {
-      toast("Сначала подключи Supabase в js/config.js (см. README)", "error");
-    } else if (Store.loggedIn()) {
-      Store.setEditing(true);
-      changed();
-    } else {
-      openLogin();
-    }
-  });
-
-  bar.addEventListener("click", async e => {
-    const act = e.target.dataset.act;
-    if (act === "done") {
-      Store.setEditing(false);
-      changed();
-    }
-    if (act === "logout" && confirm("Выйти из режима редактирования на этом устройстве?")) {
-      await Store.logout();
-      changed();
-    }
-  });
-
-  function openLogin() {
-    const m = document.createElement("div");
-    m.className = "modal";
-    m.innerHTML = `
-      <form class="modal-card">
-        <h3>Вход для редактирования</h3>
-        <p>Почта и пароль пользователя, которого ты создал в Supabase. Вход запомнится на этом устройстве.</p>
-        <input type="email" name="email" placeholder="Почта" autocomplete="username" required>
-        <input type="password" name="password" placeholder="Пароль" autocomplete="current-password" required>
-        <div class="modal-err"></div>
-        <div class="modal-actions">
-          <button type="button" class="btn ghost" data-close>Отмена</button>
-          <button class="btn">Войти</button>
-        </div>
-      </form>`;
-    document.body.appendChild(m);
-    const form = m.querySelector("form");
-    form.email.focus();
-    m.querySelector("[data-close]").onclick = () => m.remove();
-    m.addEventListener("click", e => { if (e.target === m) m.remove(); });
-    form.addEventListener("submit", async e => {
-      e.preventDefault();
-      const err = m.querySelector(".modal-err");
-      err.textContent = "Проверяю…";
-      try {
-        await Store.login(form.email.value.trim(), form.password.value);
-        m.remove();
-        toast("Можно редактировать ✨");
-        changed();
-      } catch (ex) {
-        err.textContent = ex.message;
-      }
-    });
-  }
-
-  apply();
-  // вход восстанавливается из памяти браузера не мгновенно
-  Store.ready.then(() => { if (Store.editing()) changed(); });
 })();
