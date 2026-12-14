@@ -7,7 +7,7 @@
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌠</text></svg>">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500&family=Nunito:wght@400;700;800&family=Pacifico&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/style.css?v=2">
 </head>
 <body>
   <div class="wrap">
@@ -25,7 +25,10 @@
     <form class="panel edit-form edit-only" id="add">
       <h3>🌠 Новое желание</h3>
       <div class="row">
-        <input name="emoji" placeholder="🌟" maxlength="4" style="flex:0 0 70px">
+        <div class="who" title="Кто пишет">
+          <label><input type="radio" name="who" value="👨" checked><span>👨</span></label>
+          <label><input type="radio" name="who" value="👩"><span>👩</span></label>
+        </div>
         <input name="text" placeholder="Желание" required>
       </div>
       <input name="group" placeholder="Раздел, например «Вместе»" list="groups">
@@ -107,7 +110,7 @@
       const item = {
         id: newId(),
         text: f.text.value.trim(),
-        emoji: f.emoji.value.trim() || "🌟",
+        emoji: f.who.value,
         group: f.group.value.trim() || "Желания",
         done: false
       };
@@ -115,8 +118,18 @@
       const ok = await saving(async () => {
         wishes = await Store.update("wishes", list => [...list, item], "Новое желание: " + item.text);
       }, "Желание добавлено ✨");
-      if (ok) form.reset();
+      if (ok) { form.reset(); setWho(item.emoji); }
       render();
+    });
+
+    // запоминаем, кто пишет на этом устройстве
+    function setWho(v) {
+      const r = [...form.elements.who].find(x => x.value === v);
+      if (r) r.checked = true;
+    }
+    setWho(localStorage.getItem("portal_who"));
+    form.addEventListener("change", e => {
+      if (e.target.name === "who") localStorage.setItem("portal_who", e.target.value);
     });
 
     document.addEventListener("portal:edit", load);
