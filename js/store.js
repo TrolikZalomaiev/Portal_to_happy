@@ -10,11 +10,20 @@ const Store = (() => {
   const EDIT_KEY = "portal_edit";
   const cfg = window.PORTAL_CONFIG || {};
   const configured = !!(cfg.supabaseUrl && cfg.supabaseKey && window.supabase);
+  // db — для входа и изменений
   const db = configured ? window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey) : null;
+  // pub — только для чтения, без входа: страницы показываются, даже если со входом что-то не так.
+  const pub = configured
+    ? window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey, {
+        auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: "portal-public" }
+      })
+    : null;
+
+  const withTimeout = (p, ms) => Promise.race([p, new Promise((_, bad) => setTimeout(() => bad(new Error("timeout")), ms))]);
 
   let session = null;
   const ready = db
-    ? db.auth.getSession().then(({ data }) => { session = data.session; }).catch(() => {})
+    ? withTimeout(db.auth.getSession(), 8000).then(({ data }) => { session = data.session; }).catch(() => {})
     : Promise.resolve();
   if (db) db.auth.onAuthStateChange((_e, s) => { session = s; });
 
@@ -28,6 +37,7 @@ const Store = (() => {
     if (/row-level security|violates|permission denied|Unauthorized|JWT/i.test(m)) return "Нет прав на изменение: выйди и войди заново";
     if (/Failed to fetch|NetworkError|Load failed/i.test(m)) return "Нет связи с базой. Проверь интернет или не уснул ли проект в Supabase";
     if (/Bucket not found/i.test(m)) return "В Supabase нет хранилища photos: запусти setup.sql";
+    if (/^timeout$/.test(m)) return "База долго не отвечает. Обнови страницу; если не поможет, проверь, не уснул ли проект в Supabase";
     return m;
   }
   const fail = err => { const e = new Error(human(err)); e.cause = err; return e; };
@@ -41,17 +51,22 @@ const Store = (() => {
     }
   }
 
-  async function fetchRows(name) {
-    const { data, error } = await db.from("items").select("id,data").eq("kind", name).order("sort");
-    if (error) throw fail(error);
-    return data.map(r => ({ ...r.data, id: r.id }));
+  async function fetchRows(name, client = db) {
+    let res;
+    try {
+      res = await withTimeout(client.from("items").select("id,data").eq("kind", name).order("sort"), 15000);
+    } catch (e) {
+      throw fail(e);
+    }
+    if (res.error) throw fail(res.error);
+    return res.data.map(r => ({ ...r.data, id: r.id }));
   }
 
   // Загрузить список
   async function load(name) {
     if (!db) return loadFile(name);
     try {
-      return await fetchRows(name);
+      return await fetchRows(name, pub);
     } catch (e) {
       console.error(e);
       if (typeof toast === "function") toast("😿 " + e.message, "error");
