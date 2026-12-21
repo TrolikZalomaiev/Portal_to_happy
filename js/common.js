@@ -86,7 +86,7 @@ async function saving(fn, doneText = "Сохранено 💗") {
     <form class="gate-card">
       <div class="gate-heart">💗</div>
       <h2>Portal to happy</h2>
-      <p>Введи дату нашей встречи, моя врединка</p>
+      <p>Введи дату нашей встречи</p>
       <input type="password" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="• • • •" required>
       <button class="btn">Войти</button>
       <div class="gate-err"></div>
@@ -111,7 +111,7 @@ async function saving(fn, doneText = "Сохранено 💗") {
       document.documentElement.classList.remove("locked");
       setTimeout(() => g.remove(), 600);
     } else {
-      g.querySelector(".gate-err").textContent = "Не-а, врединка, попробуй ещё 😉";
+      g.querySelector(".gate-err").textContent = "Не-а, попробуй ещё 😉";
       form.classList.remove("shake");
       void form.offsetWidth;
       form.classList.add("shake");
